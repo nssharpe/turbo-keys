@@ -29,6 +29,8 @@
  * Non-text (3:1 needed): --edge #6A7391 on --bg 4.34, on --panel 4.69 (key and input borders);
  *   next-key blue #1257D6 against pinky 3.73, ring 4.24, middle 5.41, index 4.61, space 4.82,
  *   panel 6.25. The next key also gets a thick ink border and a lift, so it never relies on colour alone.
+ * Focus ring: --blue #1257D6 on --bg 5.78:1, on --panel 6.25:1; on the asphalt header the ring switches to
+ *   --yellow #FFD21F on #1A2038 11.08:1 (blue there would be only 2.57:1).
  * Overlay (ready / paused): --ink on rgba(255,255,255,.96) over the white text box = 17.4.
  */
 :root {
@@ -88,6 +90,7 @@ a { color: var(--link); }
 .center { text-align: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.top :focus-visible { outline-color: var(--yellow); } /* the blue ring is only 2.6:1 on asphalt */
 
 #app { max-width: 760px; margin: 0 auto; padding: 0 16px 48px; min-width: 0; }
 #app.wide { max-width: 980px; }

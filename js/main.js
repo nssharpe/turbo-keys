@@ -3,7 +3,7 @@
 import { app, startSyncLoop } from './app.js';
 import { escapeHtml } from './util.js';
 import { readHandoff } from './hub-client.js';
-import { getOutbox } from './hubtickets.js';
+import { getOutbox, refreshRates } from './hubtickets.js';
 
 // [pattern, loader, exported entry point]. Screens export render({pid, arg, params})
 // and may return a cleanup function. The first capture group is the kid id. The lesson and
@@ -26,6 +26,7 @@ async function route() {
     if (app.joinFamily(handoff.code)) app.sync();
     history.replaceState(null, '', location.pathname + location.search);
     getOutbox(app.storage).flush(app.db.hub); // tickets that were waiting for a connection
+    refreshRates(app.db.hub, app.storage);
     app.go(handoff.kid && app.profile(handoff.kid) ? '/k/' + handoff.kid : '/');
     return;
   }
