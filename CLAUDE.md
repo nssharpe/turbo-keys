@@ -21,10 +21,15 @@ version of anything below.
 | `js/sync.js` | Pure three-way merge (`merge3`, `mergeProgress3`), `syncDoc`/`applyDoc`, family codes. |
 | `js/cloud.js` | Firestore REST: pull, `merge3`, conditional PATCH (`currentDocument.updateTime`), retried on conflict. |
 | `js/app.js` | Singleton `app`: `init`, `save`, `go`, `profile`, `prog`, `sync`, `joinFamily`; plus `startSyncLoop`. |
-| `js/main.js` | Hash router; `#join=hub-...` links this device to the family. |
-| `js/ui.js`, `js/fx.js` | Modals, stars, `setView`; confetti, toasts, floaters. |
+| `js/main.js` | Hash router. `#hub=<code>&kid=<kid>` (from the hub) and `#join=<code>` link this device to the family (`app.joinFamily`) and open that kid. Routes: `/`, `/k/<kid>` (path), `/lesson/<kid>/<id>`, `/placement/<kid>`, `/grownups`. Lesson and placement must keep matching `BUSY_ROUTE` in `app.js`. |
+| `js/ui.js`, `js/fx.js` | Modals, SVG stars, `pageHeader`, `setView`; confetti, toasts, floaters. |
+| `js/art.js`, `js/audio.js` | Mascot (race car), checkered flag, stars, hand diagram; soft WebAudio sounds (respect `settings.sound`). |
+| `js/engine.js`, `js/curriculum.js`, `js/texts.js`, `js/keyboard.js` | Pure typing engine, the 8-stage lesson path, authored text, key/finger map. |
+| `js/pathlogic.js` | Which lessons are open (linear: a lesson opens when the previous has 1 star), totals. |
+| `js/typingview.js` | The typing surface used by lessons and placement: text, keyboard, hands, keystroke capture, 3-2-1, pause on blur. |
+| `js/hubtickets.js` | `awardTickets`, `applyLessonResult` (stars, units, ticket event), placement, cached hub rates, the outbox. |
 | `js/screens/*` | One module per screen, exporting `render({pid, arg, params})` (may return a cleanup function). |
-| `js/hub-client.js` | Not here yet; Task 4 adds a verbatim copy with a "keep identical" header. |
+| `js/hub-client.js` | Verbatim copy of `nssharpe/family-hub` `js/hub-client.js` (first line says so). Never edit it here. |
 
 ## Data model (`turbo-keys:v1`)
 
@@ -38,6 +43,18 @@ Progress = { lessons:{[lessonId]:{stars, bestWpm, bestAcc, plays, lastTs}},
 
 - Seed profile ids are fixed (`zyler`, `kadyn`) so devices merge.
 - `epoch` is set by a progress reset; the newest epoch wins outright in a merge.
+
+## Tickets
+
+- Event: `{ id: 'typing:<kid>:<ts>', kid, app: 'typing', tickets, ts, detail: 'Lesson 12 · 24 wpm' }`, queued in the hub-client outbox (`turbo-keys:outbox`) and flushed to `hubs/<code>/tickets`. The hub decides whether tickets count toward TV time.
+- Units are the correct characters of a lesson that earned at least 1 star (x `typingMasteredFactor` when it already had 3 stars). Tickets are whole multiples of `typingCharsPerTicket`; the remainder stays in `ticketUnits`. Without a hub code (`db.hub`) nothing is awarded or banked.
+- Rates come from the hub settings document, cached under `turbo-keys:hub-settings` (refreshed when a lesson opens); the defaults are 100 and 0.5.
+- WPM is rounded once (`applyLessonResult`) before the stars are decided.
+- Placement (first open per kid, 60 s of sentences): <10 WPM -> stage 1, 10-14 -> 2, 15-19 -> 4, 20-24 -> 6, 25+ -> 7. Earlier stages are marked 1 star; no tickets.
+
+## Look
+
+Racing / arcade: checkered strip, asphalt header with speed stripes, a race-car mascot, Russo One / Nunito / JetBrains Mono from Google Fonts. All colours are tokens at the top of `css/app.css` with their contrast ratios; recompute them when you change a token. Only one thing is highlighted as "next": the blue key (plus the Shift key when needed).
 
 ## Family sync (Firebase)
 

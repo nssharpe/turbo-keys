@@ -1,18 +1,34 @@
-// Entry point: load data, handle the family join link, and route between screens.
+// Entry point: load data, handle the hub / family join links, and route between screens.
 
 import { app, startSyncLoop } from './app.js';
 import { escapeHtml } from './util.js';
+import { readHandoff } from './hub-client.js';
+import { getOutbox } from './hubtickets.js';
 
 // [pattern, loader, exported entry point]. Screens export render({pid, arg, params})
-// and may return a cleanup function. Task 4 adds the real screens.
+// and may return a cleanup function. The first capture group is the kid id. The lesson and
+// placement routes must keep matching BUSY_ROUTE in app.js (a sync never re-renders them).
 const routes = [
   [/^\/?$/, () => import('./screens/home.js')],
+  [/^\/k\/([\w-]+)$/, () => import('./screens/path.js')],
+  [/^\/lesson\/([\w-]+)\/(S\d+L\d+)$/, () => import('./screens/lesson.js')],
+  [/^\/placement\/([\w-]+)$/, () => import('./screens/placement.js')],
+  [/^\/grownups$/, () => import('./screens/grownups.js')],
 ];
 
 let cleanup = null;
 let renderSeq = 0;
 
 async function route() {
+  // From the hub: #hub=<code>&kid=<kid> links this device to the family and opens that kid.
+  const handoff = readHandoff(location.hash);
+  if (handoff) {
+    if (app.joinFamily(handoff.code)) app.sync();
+    history.replaceState(null, '', location.pathname + location.search);
+    getOutbox(app.storage).flush(app.db.hub); // tickets that were waiting for a connection
+    app.go(handoff.kid && app.profile(handoff.kid) ? '/k/' + handoff.kid : '/');
+    return;
+  }
   const hash = decodeURIComponent(location.hash.replace(/^#/, ''));
   if (hash.startsWith('join=')) {
     // A link from the hub: #join=hub-xxxxx-xxxxx-xxxxx-xxxxx links this device to the family.
@@ -27,7 +43,7 @@ async function route() {
     const m = hash.match(re);
     if (!m) continue;
     const pid = m[1];
-    if (re.source.startsWith('^\\/p\\/') && !app.profile(pid)) { app.go('/'); return; }
+    if (pid && !app.profile(pid)) { app.go('/'); return; }
     const mod = await load();
     if (seq !== renderSeq) return;
     try {
@@ -48,3 +64,6 @@ window.__turboStarted = true;
 window.addEventListener('hashchange', route);
 route();
 startSyncLoop();
+// Send any tickets that were waiting for a connection.
+if (app.db.hub) getOutbox(app.storage).flush(app.db.hub);
+window.addEventListener('online', () => { if (app.db.hub) getOutbox(app.storage).flush(app.db.hub); });

@@ -1,7 +1,8 @@
-// UI helpers: modals, confirm, stars, and the view setter. (Copied from Les Cartes de
-// Mamou; the French-specific helpers and the PIN pad were dropped. Racing look: Task 4.)
+// UI helpers: modals, confirm, stars, the page header and the view setter. (Modals copied from
+// Les Cartes de Mamou; the French-specific helpers and the PIN pad were dropped.)
 
 import { escapeHtml } from './util.js';
+import { mascot, starSvg } from './art.js';
 
 export const e = escapeHtml;
 
@@ -61,9 +62,20 @@ export function confirmModal(title, body, { yes = 'Yes', no = 'Cancel', danger =
   }).then(v => v === true);
 }
 
-export function starsHtml(n, max = 3) {
+export function starsHtml(n, max = 3, size = 40) {
   const slots = Array.from({ length: max }, (_, i) => i + 1);
-  return `<div class="stars" aria-label="${n} of ${max} stars">${slots.map(i => `<span class="${i <= n ? '' : 'off'}">⭐</span>`).join('')}</div>`;
+  return `<div class="stars" role="img" aria-label="${n} of ${max} stars">${slots.map(i => `<span>${starSvg(i <= n, size)}</span>`).join('')}</div>`;
+}
+
+export const HUB_URL = 'https://nssharpe.github.io/family-hub/';
+
+// The asphalt bar with the logo, the driver's name and the way back to the hub.
+export function pageHeader(profile) {
+  const hub = profile ? `${HUB_URL}#/kid/${encodeURIComponent(profile.id)}` : HUB_URL;
+  return `<header class="top">
+    <a class="brand" href="#/" aria-label="Turbo Keys home">${mascot('happy', { size: 54, label: '' })}<span>TURBO <b>KEYS</b></span></a>
+    <nav>${profile ? `<a class="chip" href="#/k/${e(profile.id)}">${e(profile.avatar)} ${e(profile.name)}</a>` : ''}<a class="chip" href="${hub}">← Hub</a></nav>
+  </header>`;
 }
 
 export function setView(html, { wide = false } = {}) {

@@ -1,0 +1,72 @@
+// The results screen after a lesson. Not a route: lesson.js calls showResults() on its own route.
+
+import { app } from '../app.js';
+import { setView, pageHeader, starsHtml, HUB_URL, e } from '../ui.js';
+import { mascot } from '../art.js';
+import { followingLesson, isUnlocked } from '../pathlogic.js';
+import { confetti } from '../fx.js';
+import { sfx } from '../audio.js';
+
+const MOOD = ['sad', 'happy', 'wow', 'cool'];
+const HEADLINE = ['Not quite yet!', 'Nice run!', 'Great driving!', 'Perfect lap!'];
+
+const plural = n => `${n} ticket${n === 1 ? '' : 's'}`;
+
+function ticketBox({ out, hub, queued, rates, prog }) {
+  if (!hub) {
+    return `<div class="ticketbox">Join the family hub to earn TV tickets<small>Open Turbo Keys from the <a href="${HUB_URL}">family hub</a> to link this device.</small></div>`;
+  }
+  if (out.stars === 0) return '';
+  const left = Math.max(1, Math.ceil(rates.typingCharsPerTicket - prog.ticketUnits));
+  if (out.tickets >= 1) {
+    if (!queued) return '<div class="ticketbox">Tickets could not be queued<small>This driver is not one of the hub\'s kids.</small></div>';
+    return `<div class="ticketbox good" data-tickets>🎟️ +${plural(out.tickets)} on the way to the hub…<small>${left} more characters to the next one</small></div>`;
+  }
+  return `<div class="ticketbox">🎟️ ${left} more correct characters to your next ticket<small>Every ${rates.typingCharsPerTicket} characters from a starred lesson makes a ticket.</small></div>`;
+}
+
+export function showResults({ pid, lesson, stage, n, out, stats, prevBest, rates, hub, queued, sending }) {
+  const kid = app.profile(pid);
+  const prog = app.prog(pid);
+  const stars = out.stars;
+  const acc = Math.round(stats.accuracy * 100);
+  const next = followingLesson(lesson.id);
+  const canNext = stars >= 1 && next && isUnlocked(prog, next.id);
+  const newBest = out.wpm > prevBest && prevBest > 0;
+  const need = Math.ceil(0.6 * stage.targetWpm);
+
+  const root = setView(`${pageHeader(kid)}
+    <section class="panel results" aria-labelledby="rh">
+      ${mascot(MOOD[stars], { size: 120, label: '' })}
+      <h1 id="rh">${HEADLINE[stars]}</h1>
+      <p class="muted">Lesson ${n}: ${e(lesson.title)}</p>
+      ${starsHtml(stars, 3, 64)}
+      <div class="bigstats">
+        <div class="stat"><b>${out.wpm}</b><small>WPM</small></div>
+        <div class="stat"><b>${acc}%</b><small>Accuracy</small></div>
+      </div>
+      <p class="muted">${stars === 0
+        ? `You need ${need} WPM for 1 star (goal ${stage.targetWpm}). Give it another go!`
+        : stars === 3 ? `You hit the goal of ${stage.targetWpm} WPM!`
+          : `Goal: ${stage.targetWpm} WPM for 3 stars.`}${newBest ? ' <strong>New personal best!</strong>' : ''}</p>
+      ${ticketBox({ out, hub, queued, rates, prog })}
+      <div class="actions">
+        ${canNext ? `<a class="btn primary big" href="#/lesson/${e(pid)}/${next.id}">Next lesson</a>` : ''}
+        <a class="btn ${canNext ? '' : 'primary'} big" href="#/lesson/${e(pid)}/${lesson.id}">Try again</a>
+        <a class="btn ghost" href="#/k/${e(pid)}">Back to the path</a>
+      </div>
+    </section>`);
+
+  sfx(stars ? 'finish' : 'wrong');
+  if (stars >= 1) confetti({ count: stars * 50 + 20 });
+  if (sending) {
+    sending.then(ok => {
+      const box = root.querySelector('[data-tickets]');
+      if (!box) return;
+      const small = box.querySelector('small').outerHTML;
+      box.innerHTML = ok
+        ? `🎟️ +${plural(out.tickets)} sent to the hub${small}`
+        : `🎟️ +${plural(out.tickets)} saved${small.replace('<small>', '<small>Offline for now: they will be sent as soon as the hub is reachable. ')}`;
+    });
+  }
+}

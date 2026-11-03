@@ -1,0 +1,150 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newProgress } from '../js/store.js';
+import { lessonById, stageOfLesson, ALL_LESSONS } from '../js/curriculum.js';
+import {
+  awardTickets, DEFAULT_RATES, ratesFrom, cachedRates, SETTINGS_KEY,
+  applyLessonResult, placementStage, applyPlacement,
+} from '../js/hubtickets.js';
+
+test('awardTickets: 150 units at 100 per ticket is 1 ticket, 50 kept; +10 later keeps 60', () => {
+  const prog = newProgress();
+  assert.equal(awardTickets(prog, 150, 100), 1);
+  assert.equal(prog.ticketUnits, 50);
+  assert.equal(awardTickets(prog, 10, 100), 0);
+  assert.equal(prog.ticketUnits, 60);
+});
+
+test('awardTickets: whole multiples only, remainder kept, bad input is harmless', () => {
+  const prog = newProgress();
+  assert.equal(awardTickets(prog, 250, 100), 2);
+  assert.equal(prog.ticketUnits, 50);
+  assert.equal(awardTickets(prog, 0, 100), 0);
+  assert.equal(awardTickets(prog, -5, 100), 0);
+  assert.equal(awardTickets(prog, NaN, 100), 0);
+  assert.equal(prog.ticketUnits, 50);
+  assert.equal(awardTickets(prog, 50, 0), 1, 'a zero rate falls back to the default of 100');
+  assert.equal(prog.ticketUnits, 0);
+});
+
+test('awardTickets: never more than 200 tickets in one event; the rest stays in progress', () => {
+  const prog = newProgress();
+  assert.equal(awardTickets(prog, 100 * 250, 100), 200);
+  assert.equal(prog.ticketUnits, 50 * 100);
+});
+
+test('ratesFrom / cachedRates: defaults, validation, pending settings', () => {
+  assert.deepEqual(ratesFrom(null), DEFAULT_RATES);
+  assert.deepEqual(ratesFrom({ rates: { typingCharsPerTicket: 80, typingMasteredFactor: 0.25 } }), { typingCharsPerTicket: 80, typingMasteredFactor: 0.25 });
+  assert.deepEqual(ratesFrom({ rates: { typingCharsPerTicket: -1, typingMasteredFactor: 7 } }), DEFAULT_RATES);
+  const mem = { getItem: k => (k === SETTINGS_KEY ? JSON.stringify({ rates: { typingCharsPerTicket: 50, typingMasteredFactor: 0.5 }, pending: { effectiveFrom: '2000-01-01', settings: { rates: { typingCharsPerTicket: 40, typingMasteredFactor: 0.5 } } } }) : null) };
+  assert.equal(cachedRates(mem, Date.now()).typingCharsPerTicket, 40, 'pending settings apply once their day has started');
+  assert.deepEqual(cachedRates({ getItem: () => 'not json' }, Date.now()), DEFAULT_RATES);
+  assert.deepEqual(cachedRates({ getItem: () => null }, Date.now()), DEFAULT_RATES);
+});
+
+const L1 = ALL_LESSONS[0];
+const base = { kid: 'zyler', hub: 'hub-abcde-abcde-abcde-abcde', rates: DEFAULT_RATES, now: 1762200000000 };
+const result = (wpm, chars) => ({ wpm, accuracy: 0.9, ms: 60000, correctChars: chars });
+
+test('applyLessonResult: a starred lesson earns units, whole tickets make an event', () => {
+  const prog = newProgress();
+  const stage = stageOfLesson(L1.id);
+  const r = applyLessonResult(prog, L1, stage, result(stage.targetWpm, 120), base);
+  assert.equal(r.stars, 3);
+  assert.equal(r.tickets, 1);
+  assert.equal(prog.ticketUnits, 20);
+  assert.deepEqual(r.event, { id: 'typing:zyler:1762200000000', kid: 'zyler', app: 'typing', tickets: 1, ts: 1762200000000, detail: 'Lesson 1 · 12 wpm' });
+  assert.ok(r.event.detail.length <= 80);
+  assert.deepEqual({ ...prog.lessons[L1.id], lastTs: 0 }, { stars: 3, bestWpm: 12, bestAcc: 0.9, plays: 1, lastTs: 0 });
+  assert.equal(prog.stats.lessonsDone, 1);
+  assert.equal(prog.stats.charsTyped, 120);
+  assert.equal(prog.stats.minutesTyped, 1);
+});
+
+test('applyLessonResult: 0 stars earns nothing and keeps the best result', () => {
+  const prog = newProgress();
+  const stage = stageOfLesson(L1.id);
+  applyLessonResult(prog, L1, stage, result(stage.targetWpm, 100), base);
+  const before = prog.ticketUnits;
+  const r = applyLessonResult(prog, L1, stage, result(2, 200), { ...base, now: base.now + 1 });
+  assert.equal(r.stars, 0);
+  assert.equal(r.tickets, 0);
+  assert.equal(r.event, null);
+  assert.equal(prog.ticketUnits, before);
+  assert.equal(prog.lessons[L1.id].stars, 3, 'stars never go down');
+  assert.equal(prog.lessons[L1.id].bestWpm, 12);
+  assert.equal(prog.lessons[L1.id].plays, 2);
+});
+
+test('applyLessonResult: replaying a 3-star lesson earns half the units', () => {
+  const prog = newProgress();
+  const stage = stageOfLesson(L1.id);
+  applyLessonResult(prog, L1, stage, result(stage.targetWpm, 100), base);
+  prog.ticketUnits = 0;
+  const r = applyLessonResult(prog, L1, stage, result(stage.targetWpm, 200), { ...base, now: base.now + 5 });
+  assert.equal(r.tickets, 1);
+  assert.equal(prog.ticketUnits, 0);
+  const r2 = applyLessonResult(prog, L1, stage, result(stage.targetWpm, 100), { ...base, now: base.now + 9 });
+  assert.equal(r2.tickets, 0);
+  assert.equal(prog.ticketUnits, 50);
+});
+
+test('applyLessonResult: without a hub code nothing is awarded or banked', () => {
+  const prog = newProgress();
+  const stage = stageOfLesson(L1.id);
+  const r = applyLessonResult(prog, L1, stage, result(stage.targetWpm, 500), { ...base, hub: null });
+  assert.equal(r.stars, 3);
+  assert.equal(r.tickets, 0);
+  assert.equal(r.event, null);
+  assert.equal(prog.ticketUnits, 0);
+  assert.equal(prog.lessons[L1.id].stars, 3);
+});
+
+test('applyLessonResult: WPM is rounded once before stars (11.6 rounds to 12 and earns 3 stars on a target of 12)', () => {
+  const prog = newProgress();
+  const stage = stageOfLesson(L1.id);
+  const r = applyLessonResult(prog, L1, stage, result(11.6, 100), base);
+  assert.equal(r.wpm, 12);
+  assert.equal(r.stars, 3);
+});
+
+test('applyLessonResult: moves stageUnlocked up to the stage of the next lesson', () => {
+  const prog = newProgress();
+  for (const l of ALL_LESSONS.filter(l => stageOfLesson(l.id).id === 1)) {
+    applyLessonResult(prog, l, stageOfLesson(l.id), result(99, 10), base);
+  }
+  assert.equal(prog.stageUnlocked, 2);
+});
+
+test('placementStage thresholds', () => {
+  const at = w => placementStage(w);
+  assert.deepEqual([0, 9, 9.4].map(at), [1, 1, 1]);
+  assert.deepEqual([10, 14].map(at), [2, 2]);
+  assert.deepEqual([15, 19].map(at), [4, 4]);
+  assert.deepEqual([20, 24].map(at), [6, 6]);
+  assert.deepEqual([25, 80].map(at), [7, 7]);
+});
+
+test('applyPlacement: earlier stages get 1 star, nothing else changes, no tickets', () => {
+  const prog = newProgress();
+  prog.lessons.S1L1 = { stars: 3, bestWpm: 40, bestAcc: 1, plays: 4, lastTs: 5 };
+  applyPlacement(prog, 4, 1762200000000);
+  assert.equal(prog.placementDone, true);
+  assert.equal(prog.stageUnlocked, 4);
+  assert.equal(prog.lessons.S1L1.stars, 3, 'a better existing result stays');
+  assert.equal(prog.lessons.S1L2.stars, 1);
+  assert.equal(prog.lessons.S3L7.stars, 1);
+  assert.equal(prog.lessons.S4L1, undefined);
+  assert.equal(prog.lessons.S1L2.plays, 0);
+  assert.equal(prog.ticketUnits, 0);
+  assert.ok(lessonById('S3L7'));
+});
+
+test('applyPlacement: stage 1 only marks placement done', () => {
+  const prog = newProgress();
+  applyPlacement(prog, 1, 1);
+  assert.equal(prog.placementDone, true);
+  assert.equal(prog.stageUnlocked, 1);
+  assert.deepEqual(prog.lessons, {});
+});
