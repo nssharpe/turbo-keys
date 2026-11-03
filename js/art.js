@@ -1,5 +1,5 @@
 // Inline SVG: the Turbo mascot (a little race car with a goggled driver), the checkered flag,
-// stars, and the hand diagram. Colours here are art, not text; text contrast lives in the CSS.
+// stars, and the hand diagram. Colors here are art, not text; text contrast lives in the CSS.
 
 const INK = '#12172B';
 

@@ -8,7 +8,7 @@ version of anything below.
 
 - **No build step.** Plain ES modules loaded by `index.html`. Use relative URLs only, with no leading `/`, because it will be hosted on GitHub Pages under a sub-path.
 - **Shared origin.** Every Pages app on `nssharpe.github.io` shares localStorage and the Cache API. All data lives under the single key `turbo-keys:v1` (`js/store.js`). There is **no service worker yet** (the app needs a connection the first time for fonts); if one is added it may only touch caches that start with `turbo-keys-`.
-- **Light theme only** (`color-scheme: light`). Every text/background pair must pass WCAG AA (4.5:1 body, 3:1 large). Never put text on a same-or-similar colour. List the contrast ratios next to the tokens at the top of `css/app.css`.
+- **Light theme only** (`color-scheme: light`). Every text/background pair must pass WCAG AA (4.5:1 body, 3:1 large). Never put text on a same-or-similar color. List the contrast ratios next to the tokens at the top of `css/app.css`.
 - **Pure logic stays pure.** `store.js`, `sync.js` and `util.js` must not touch the DOM at import time, because `npm test` imports them in node. Unit tests never hit the network.
 - **Never replace** a profile or progress object after load; `applyDoc` refills them in place because open screens hold references.
 
@@ -16,7 +16,7 @@ version of anything below.
 
 | File | What it does |
 |---|---|
-| `js/util.js` | Day maths, `uid`, `escapeHtml`, `shuffle`, `clamp`. Copied from Les Cartes. |
+| `js/util.js` | Day math, `uid`, `escapeHtml`, `shuffle`, `clamp`. Copied from Les Cartes. |
 | `js/store.js` | Data model, `newProgress`, `migrate`, `loadDB`/`saveDB`, profile add/remove/reset. |
 | `js/sync.js` | Pure three-way merge (`merge3`, `mergeProgress3`), `syncDoc`/`applyDoc`, family codes. |
 | `js/cloud.js` | Firestore REST: pull, `merge3`, conditional PATCH (`currentDocument.updateTime`), retried on conflict. |
@@ -54,7 +54,7 @@ Progress = { lessons:{[lessonId]:{stars, bestWpm, bestAcc, plays, lastTs}},
 
 ## Look
 
-Racing / arcade: checkered strip, asphalt header with speed stripes, a race-car mascot, Russo One / Nunito / JetBrains Mono from Google Fonts. All colours are tokens at the top of `css/app.css` with their contrast ratios; recompute them when you change a token. Only one thing is highlighted as "next": the blue key (plus the Shift key when needed).
+Racing / arcade: checkered strip, asphalt header with speed stripes, a race-car mascot, Russo One / Nunito / JetBrains Mono from Google Fonts. All colors are tokens at the top of `css/app.css` with their contrast ratios; recompute them when you change a token. Only one thing is highlighted as "next": the blue key (plus the Shift key when needed).
 
 ## Family sync (Firebase)
 

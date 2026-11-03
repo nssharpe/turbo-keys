@@ -24,11 +24,11 @@
  *   locked:    --muted #4B5370 on #E4E8F4  6.19   locked lesson card
  *   caps hint / note: #7A4B00 on #FFF1C2    6.57
  *   plain button hover: --ink on --yellow 12.25
- * Finger colours (--ink text on each): pinky #FFB3C7 10.59, ring #FFCB9A 12.05,
+ * Finger colors (--ink text on each): pinky #FFB3C7 10.59, ring #FFCB9A 12.05,
  *   middle #FFF09A 15.37, index #B8EBA8 13.09, thumb/space #DDE2F0 13.70
  * Non-text (3:1 needed): --edge #6A7391 on --bg 4.34, on --panel 4.69 (key and input borders);
  *   next-key blue #1257D6 against pinky 3.73, ring 4.24, middle 5.41, index 4.61, space 4.82,
- *   panel 6.25. The next key also gets a thick ink border and a lift, so it never relies on colour alone.
+ *   panel 6.25. The next key also gets a thick ink border and a lift, so it never relies on color alone.
  * Focus ring: --blue #1257D6 on --bg 5.78:1, on --panel 6.25:1; on the asphalt header the ring switches to
  *   --yellow #FFD21F on #1A2038 11.08:1 (blue there would be only 2.57:1).
  * Overlay (ready / paused): --ink on rgba(255,255,255,.96) over the white text box = 17.4.
