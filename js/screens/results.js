@@ -6,23 +6,28 @@ import { mascot } from '../art.js';
 import { followingLesson, isUnlocked } from '../pathlogic.js';
 import { confetti } from '../fx.js';
 import { sfx } from '../audio.js';
+import { charsToNextTicket } from '../hubtickets.js';
 
 const MOOD = ['sad', 'happy', 'wow', 'cool'];
 const HEADLINE = ['Not quite yet!', 'Nice run!', 'Great driving!', 'Perfect lap!'];
 
 const plural = n => `${n} ticket${n === 1 ? '' : 's'}`;
 
-function ticketBox({ out, hub, queued, rates, prog }) {
+function ticketBox({ out, hub, queued, rates, prog, lesson }) {
   if (!hub) {
     return `<div class="ticketbox">Join the family hub to earn TV tickets<small>Open Turbo Keys from the <a href="${HUB_URL}">family hub</a> to link this device.</small></div>`;
   }
   if (out.stars === 0) return '';
-  const left = Math.max(1, Math.ceil(rates.typingCharsPerTicket - prog.ticketUnits));
+  // A character on a 3-star lesson is worth less on replays, so count characters, not units.
+  const rec = prog.lessons[lesson.id];
+  const factor = rec && rec.stars === 3 ? rates.typingMasteredFactor : 1;
+  const left = charsToNextTicket(prog.ticketUnits, rates.typingCharsPerTicket, factor);
+  const replay = factor < 1 ? ' on this lesson (replays count less)' : '';
   if (out.tickets >= 1) {
     if (!queued) return '<div class="ticketbox">Tickets could not be queued<small>This driver is not one of the hub\'s kids.</small></div>';
-    return `<div class="ticketbox good" data-tickets>🎟️ +${plural(out.tickets)} on the way to the hub…<small>${left} more characters to the next one</small></div>`;
+    return `<div class="ticketbox good" data-tickets>🎟️ +${plural(out.tickets)} on the way to the hub…<small>${left === null ? 'Replays of this lesson earn no more tickets' : left + ' more characters to the next one' + replay}</small></div>`;
   }
-  return `<div class="ticketbox">🎟️ ${left} more correct characters to your next ticket<small>Every ${rates.typingCharsPerTicket} characters from a starred lesson makes a ticket.</small></div>`;
+  return `<div class="ticketbox">🎟️ ${left === null ? 'Replays of this lesson earn no tickets' : left + ' more correct characters to your next ticket' + replay}<small>Every ${rates.typingCharsPerTicket} characters from a starred lesson makes a ticket.</small></div>`;
 }
 
 export function showResults({ pid, lesson, stage, n, out, stats, prevBest, rates, hub, queued, sending }) {
@@ -49,7 +54,7 @@ export function showResults({ pid, lesson, stage, n, out, stats, prevBest, rates
         ? `You need ${need} WPM for 1 star (goal ${stage.targetWpm}). Give it another go!`
         : stars === 3 ? `You hit the goal of ${stage.targetWpm} WPM!`
           : `Goal: ${stage.targetWpm} WPM for 3 stars.`}${newBest ? ' <strong>New personal best!</strong>' : ''}</p>
-      ${ticketBox({ out, hub, queued, rates, prog })}
+      ${ticketBox({ out, hub, queued, rates, prog, lesson })}
       <div class="actions">
         ${canNext ? `<a class="btn primary big" href="#/lesson/${e(pid)}/${next.id}">Next lesson</a>` : ''}
         <button class="btn ${canNext ? '' : 'primary'} big" data-again>Try again</button>

@@ -3,7 +3,8 @@
 import { app, startSyncLoop } from './app.js';
 import { escapeHtml } from './util.js';
 import { readHandoff } from './hub-client.js';
-import { getOutbox, refreshRates } from './hubtickets.js';
+import { refreshRates } from './hubtickets.js';
+import { mascot } from './art.js';
 
 // [pattern, loader, exported entry point]. Screens export render({pid, arg, params})
 // and may return a cleanup function. The first capture group is the kid id. The lesson and
@@ -18,26 +19,43 @@ const routes = [
 
 let cleanup = null;
 let renderSeq = 0;
+let firstSyncChecked = false;
+
+// A device that was just linked to the family has not pulled the family's progress yet. Routing
+// now would send a kid whose progress lives in the cloud to the placement test (and placement
+// never refreshes), so wait for the first sync, briefly and with a timeout, before deciding.
+async function firstSync() {
+  if (firstSyncChecked) return;
+  firstSyncChecked = true;
+  if (!app.db.sync || app.db.sync.last) return;
+  document.getElementById('app').innerHTML = `<div class="panel center">${mascot('happy', { size: 120, label: '' })}<h1>Loading your progress…</h1><p class="muted">Getting your lessons from the family hub.</p></div>`;
+  app.holdRender = true;
+  try { await Promise.race([app.sync({ quiet: true }), new Promise(r => setTimeout(r, 8000))]); }
+  finally { app.holdRender = false; }
+}
 
 async function route() {
   // From the hub: #hub=<code>&kid=<kid> links this device to the family and opens that kid.
   const handoff = readHandoff(location.hash);
   if (handoff) {
-    if (app.joinFamily(handoff.code)) app.sync();
+    app.joinFamily(handoff.code);
     history.replaceState(null, '', location.pathname + location.search);
-    getOutbox(app.storage).flush(app.db.hub); // tickets that were waiting for a connection
+    app.flushTickets(); // tickets that were waiting for a connection
     refreshRates(app.db.hub, app.storage);
+    await firstSync();
     app.go(handoff.kid && app.profile(handoff.kid) ? '/k/' + handoff.kid : '/');
     return;
   }
   const hash = decodeURIComponent(location.hash.replace(/^#/, ''));
   if (hash.startsWith('join=')) {
     // A link from the hub: #join=hub-xxxxx-xxxxx-xxxxx-xxxxx links this device to the family.
-    if (app.joinFamily(hash.slice(5))) app.sync();
+    app.joinFamily(hash.slice(5));
     history.replaceState(null, '', location.pathname + location.search);
+    await firstSync();
     app.go('/');
     return;
   }
+  await firstSync();
   const seq = ++renderSeq;
   if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   for (const [re, load, entry = 'render'] of routes) {
@@ -65,6 +83,3 @@ window.__turboStarted = true;
 window.addEventListener('hashchange', route);
 route();
 startSyncLoop();
-// Send any tickets that were waiting for a connection.
-if (app.db.hub) getOutbox(app.storage).flush(app.db.hub);
-window.addEventListener('online', () => { if (app.db.hub) getOutbox(app.storage).flush(app.db.hub); });

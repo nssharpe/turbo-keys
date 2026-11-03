@@ -60,3 +60,13 @@ export function isBrowserShortcut(ev) {
   if (ev.ctrlKey && ev.altKey) return false;
   return !!(ev.ctrlKey || ev.altKey);
 }
+
+// Characters that arrived in an input element since we last looked: dead keys (US-International
+// ' and "), IME and soft keyboards deliver text through `input` events instead of a usable
+// keydown `key`. Only text appended to what was already taken counts; a deletion or a
+// replacement (autocorrect) adds nothing, so nothing is counted twice.
+export function newChars(prev, value) {
+  const before = prev || '';
+  const now = value || '';
+  return now.length > before.length && now.startsWith(before) ? now.slice(before.length) : '';
+}

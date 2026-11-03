@@ -189,3 +189,76 @@ test('recordLessonFinish: no event without a hub or without a star; prevBest is 
   c.lessons[L1.id] = { stars: 1, bestWpm: 9, bestAcc: 1, plays: 1, lastTs: 1 };
   assert.equal(recordLessonFinish({ prog: c, lesson: L1, stage, stats: result(stage.targetWpm, 10), outbox, ...base }).prevBest, 9);
 });
+
+// ---- flushOutbox: retries, and an event added during a flush still goes out ----
+import { flushOutbox, charsToNextTicket } from '../js/hubtickets.js';
+
+const ev = (n, ts = 1762200000000 + n) => ({ id: `typing:zyler:${ts}`, kid: 'zyler', app: 'typing', tickets: 1, ts, detail: `Lesson ${n} · 20 wpm` });
+const HUB = 'hub-abcde-abcde-abcde-abcde';
+
+test('flushOutbox: nothing to do without a hub code or without pending events (no network call)', async () => {
+  let calls = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { calls++; return { ok: true, status: 200 }; };
+  try {
+    const storage = memStorage();
+    assert.deepEqual(await flushOutbox(storage, HUB), { sent: 0, failed: 0 });
+    getOutbox(storage).add(ev(1));
+    assert.deepEqual(await flushOutbox(storage, null), { sent: 0, failed: 0 });
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('flushOutbox: a failed send stays queued and the next flush sends it', async () => {
+  const realFetch = globalThis.fetch;
+  let up = false;
+  const sent = [];
+  globalThis.fetch = async url => {
+    if (!up) throw new Error('offline');
+    sent.push(String(url));
+    return { ok: true, status: 200 };
+  };
+  try {
+    const storage = memStorage();
+    const ob = getOutbox(storage);
+    ob.add(ev(1));
+    const r1 = await flushOutbox(storage, HUB);
+    assert.equal(r1.sent, 0);
+    assert.equal(ob.pending().length, 1, 'still queued');
+    up = true;
+    const r2 = await flushOutbox(storage, HUB);
+    assert.equal(r2.sent, 1);
+    assert.equal(ob.pending().length, 0);
+    assert.equal(sent.length, 1);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('flushOutbox: an event added while a flush is in flight is sent by the follow-up flush', async () => {
+  const realFetch = globalThis.fetch;
+  const sent = [];
+  let release;
+  const gate = new Promise(r => { release = r; });
+  globalThis.fetch = async url => { await gate; sent.push(decodeURIComponent(String(url).split('/').pop().split('?')[0])); return { ok: true, status: 200 }; };
+  try {
+    const storage = memStorage();
+    const ob = getOutbox(storage);
+    const e1 = ev(1);
+    const e2 = ev(2);
+    ob.add(e1);
+    const p1 = flushOutbox(storage, HUB); // batch = [e1], blocked on the gate
+    ob.add(e2);                           // arrives mid-flight
+    const p2 = flushOutbox(storage, HUB); // joins the in-flight flush: must still cover e2
+    release();
+    await Promise.all([p1, p2]);
+    assert.deepEqual(sent.sort(), [e1.id, e2.id].sort());
+    assert.equal(ob.pending().length, 0, 'the caller sees e2 as sent, not "offline"');
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('charsToNextTicket: counts characters, not units, so the replay factor is included', () => {
+  assert.equal(charsToNextTicket(30, 100, 1), 70);
+  assert.equal(charsToNextTicket(30, 100, 0.5), 140);
+  assert.equal(charsToNextTicket(99.5, 100, 1), 1);
+  assert.equal(charsToNextTicket(100, 100, 1), 1, 'never less than 1');
+  assert.equal(charsToNextTicket(0, 100, 0), null, 'a zero factor means replays earn nothing');
+});

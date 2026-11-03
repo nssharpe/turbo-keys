@@ -137,3 +137,25 @@ export function recordLessonFinish({ prog, lesson, stage, stats, kid, hub, rates
   const queued = out.event ? outbox.add(out.event) : true;
   return { out, queued, prevBest };
 }
+
+// Send everything queued, and make sure an event added while another flush was in flight is
+// covered too (hub-client's flush() hands a caller during a flush the OLD batch's result). Does
+// nothing without a hub code or an empty outbox. Failed sends stay queued for the next call, which
+// the app makes on its 60 s timer, on visibility changes, when the browser comes online, and at
+// the next lesson finish. Resolves to the last flush's { sent, failed }.
+export async function flushOutbox(storage, hub) {
+  const outbox = getOutbox(storage);
+  if (!hub || outbox.pending().length === 0) return { sent: 0, failed: 0 };
+  let res = await outbox.flush(hub);
+  // Events queued during that flush were not in its batch: one more pass picks them up.
+  if (outbox.pending().length && res.sent > 0) res = await outbox.flush(hub);
+  return res;
+}
+
+// How many more correct characters earn the next ticket, counting what a character is worth
+// (`factor` is typingMasteredFactor on a lesson that already has 3 stars, else 1). Null when
+// characters are worth nothing.
+export function charsToNextTicket(units, perTicket, factor) {
+  if (!(factor > 0)) return null;
+  return Math.max(1, Math.ceil((perTicket - units) / factor));
+}

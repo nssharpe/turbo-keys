@@ -6,7 +6,7 @@
 //   - every stats call passes `now`.
 
 import { createRun, press, pause, resume, runStats } from './engine.js';
-import { ROWS, FINGER, baseKey, shiftFinger, isBrowserShortcut } from './keyboard.js';
+import { ROWS, FINGER, baseKey, shiftFinger, isBrowserShortcut, newChars } from './keyboard.js';
 import { mascot, handSvg, FINGER_NAMES } from './art.js';
 import { sfx } from './audio.js';
 import { escapeHtml as e } from './util.js';
@@ -219,22 +219,48 @@ export function mountTyping(host, { titleHtml, text, limitMs = 0, onFinish }) {
     try { capsEl.hidden = !(ev.getModifierState && ev.getModifierState('CapsLock')); } catch { /* unsupported */ }
   }
 
+  // One typed character, from a keydown or (for dead keys / IME / soft keyboards) from an input event.
+  function typeChar(ch, repeat) {
+    if (state !== 'run') return;
+    const r = press(run, ch, now(), { repeat });
+    if (r === 'ok') paint();
+    else if (r === 'wrong') { flashBad(); sfx('wrong'); }
+    else if (r === 'done') finish(false);
+  }
+
+  const FALLBACK_KEYS = new Set(['Dead', 'Unidentified', 'Process']);
+  let taken = ''; // how much of input.value (a composition in progress) has already been typed
+
   input.addEventListener('keydown', ev => {
     updateCaps(ev);
     if (isBrowserShortcut(ev)) return; // browser shortcuts stay the browser's (AltGr is typing)
     const k = ev.key;
+    // US-International ' and " arrive as 'Dead' and Android keyboards as 'Unidentified'/'Process':
+    // leave them alone; the character comes through the input event below.
+    if (FALLBACK_KEYS.has(k)) return;
     const printable = k.length === 1; // ' ' counts; Shift, Backspace, Enter, Tab, arrows don't
-    if (printable || k === 'Enter' || k === 'Backspace') ev.preventDefault();
+    if (printable || k === 'Enter' || k === 'Backspace') ev.preventDefault(); // so no input event follows
     if ((state === 'ready' || state === 'paused') && (k === ' ' || k === 'Enter')) {
       if (state === 'ready') begin(); else resumeNow();
       return;
     }
-    if (state !== 'run' || !printable) return;
-    const r = press(run, k, now(), { repeat: ev.repeat });
-    if (r === 'ok') paint();
-    else if (r === 'wrong') { flashBad(); sfx('wrong'); }
-    else if (r === 'done') finish(false);
+    if (printable) typeChar(k, ev.repeat);
   });
+
+  // Text that did not come from a handled keydown: composed characters, soft keyboards. Pastes and
+  // other edits are ignored. Each new character is typed once.
+  input.addEventListener('input', ev => {
+    const kind = ev.inputType || '';
+    let chars = '';
+    if (kind === 'insertCompositionText') { chars = newChars(taken, input.value); taken = input.value; }
+    else if (kind === 'insertText' || kind === '') {
+      chars = typeof ev.data === 'string' && ev.data ? ev.data : newChars(taken, input.value);
+      input.value = '';
+      taken = '';
+    } else { input.value = ''; taken = ''; }
+    for (const ch of chars) typeChar(ch, false);
+  });
+  input.addEventListener('compositionend', () => { input.value = ''; taken = ''; });
   input.addEventListener('keyup', updateCaps);
   input.addEventListener('blur', pauseNow);
 
@@ -242,9 +268,20 @@ export function mountTyping(host, { titleHtml, text, limitMs = 0, onFinish }) {
   window.addEventListener('blur', pauseNow);
   document.addEventListener('visibilitychange', onVis);
 
+  // "(or press Space)": while paused (or before the start) Space works even if focus drifted to the
+  // page itself, as long as it isn't on some other control.
+  const onDocKey = ev => {
+    if (ev.target !== document.body && ev.target !== document.documentElement) return;
+    if (ev.key !== ' ' && ev.key !== 'Enter') return;
+    if (state === 'paused') { ev.preventDefault(); input.focus(); resumeNow(); }
+    else if (state === 'ready') { ev.preventDefault(); input.focus(); begin(); }
+  };
+  document.addEventListener('keydown', onDocKey);
+
   // Clicks must not steal focus from the keystroke catcher; they just start or resume.
   const wrap = $('.textwrap');
   wrap.addEventListener('mousedown', ev => ev.preventDefault());
+  $('.guide').addEventListener('mousedown', ev => ev.preventDefault());
   wrap.addEventListener('click', () => {
     input.focus();
     if (state === 'ready') begin();
@@ -262,6 +299,7 @@ export function mountTyping(host, { titleHtml, text, limitMs = 0, onFinish }) {
       clearTimeout(badTimer);
       window.removeEventListener('blur', pauseNow);
       document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('keydown', onDocKey);
       state = 'done';
     },
   };

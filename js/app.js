@@ -5,6 +5,7 @@ import { loadDB, saveDB } from './store.js';
 import { toast } from './fx.js';
 import { syncNow } from './cloud.js';
 import { isFamilyCode } from './sync.js';
+import { flushOutbox } from './hubtickets.js';
 
 // Calm screens re-render when changes arrive from another device; a race or a
 // lesson in progress must never be interrupted.
@@ -13,6 +14,7 @@ const BUSY_ROUTE = /^#\/(race|lesson|placement)/;
 export const app = {
   db: null,
   storage: null,
+  holdRender: false, // main.js sets this while it waits for the first sync, so no sync re-routes under it
 
   init() {
     try { this.storage = window.localStorage; this.storage.getItem('x'); }
@@ -26,12 +28,13 @@ export const app = {
   },
 
   // Sync with the family's cloud copy now. Re-renders calm screens when
-  // something arrived from another device (never mid-race or mid-lesson).
-  async sync() {
+  // something arrived from another device (never mid-lesson), unless `quiet` (the caller is
+  // about to route by itself).
+  async sync({ quiet = false } = {}) {
     if (!this.db.sync) return { ok: false };
     clearTimeout(syncTimer);
     const res = await syncNow(() => this.db, this.storage);
-    if (res.ok && res.changed && !BUSY_ROUTE.test(location.hash) && !document.querySelector('#modal-root .modal-back')) {
+    if (!quiet && !this.holdRender && res.ok && res.changed && !BUSY_ROUTE.test(location.hash) && !document.querySelector('#modal-root .modal-back')) {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     }
     return res;
@@ -45,6 +48,11 @@ export const app = {
     if (!this.db.sync || this.db.sync.code !== code) this.db.sync = { code, base: null, last: null };
     this.save();
     return true;
+  },
+
+  // Send queued TV-ticket events to the hub (no-op without a hub code or with nothing queued).
+  flushTickets() {
+    return flushOutbox(this.storage, this.db.hub);
   },
 
   go(path) {
@@ -64,11 +72,25 @@ function scheduleSync() {
   syncTimer = setTimeout(() => app.sync(), 4000);
 }
 
+// Progress sync and ticket delivery share the same triggers, so a brief outage never leaves
+// tickets stuck in the outbox: every 60 s while visible, when the tab becomes visible, and when
+// the browser comes back online.
 export function startSyncLoop() {
   if (app.db.sync) setTimeout(() => app.sync(), 300);
-  setInterval(() => { if (app.db.sync && document.visibilityState === 'visible') app.sync(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (app.db.sync) app.sync(); });
-  window.addEventListener('online', () => { if (app.db.sync) app.sync(); });
+  if (app.db.hub) setTimeout(() => app.flushTickets(), 500);
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    if (app.db.sync) app.sync();
+    app.flushTickets();
+  }, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (app.db.sync) app.sync();
+    if (document.visibilityState === 'visible') app.flushTickets();
+  });
+  window.addEventListener('online', () => {
+    if (app.db.sync) app.sync();
+    app.flushTickets();
+  });
 }
 
 function memoryStorage() {

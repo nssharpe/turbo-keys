@@ -107,3 +107,16 @@ test('isBrowserShortcut: Ctrl/Meta/Alt chords are shortcuts, but AltGr (Ctrl+Alt
   assert.equal(isBrowserShortcut({ ctrlKey: true, altKey: true, metaKey: true }), true);
   assert.equal(isBrowserShortcut({ ctrlKey: false, altKey: false, metaKey: false }), false);
 });
+
+import { newChars } from '../js/keyboard.js';
+
+test('newChars: only text appended since the last look is new (dead keys, IME, soft keyboards)', () => {
+  assert.equal(newChars('', "'"), "'");
+  assert.equal(newChars('', 'á'), 'á');
+  assert.equal(newChars('ab', 'abc'), 'c');
+  assert.equal(newChars('abc', 'abc'), '', 'nothing new: no double counting');
+  assert.equal(newChars('abc', 'ab'), '', 'a deletion adds nothing');
+  assert.equal(newChars('abc', 'xyz'), '', 'a replacement (autocorrect) adds nothing');
+  assert.equal(newChars(null, 'q'), 'q');
+  assert.equal(newChars('a', 'a😀'), '😀');
+});

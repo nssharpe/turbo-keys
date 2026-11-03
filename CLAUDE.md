@@ -1,13 +1,13 @@
 # Turbo Keys: CLAUDE.md
 
-A racing typing game for Nate's kids (Zyler and Kadyn). Structure and sync are copied
+A racing typing game for Nate's kids (Zyler and Kadyn). Live URL (once published): https://nssharpe.github.io/turbo-keys/ (open it from the hub as `#hub=<code>&kid=<kid>`). Structure and sync are copied
 from Les Cartes de Mamou (`C:\dev\mamou-french`); read its `CLAUDE.md` for the long
 version of anything below.
 
 ## Ground rules
 
 - **No build step.** Plain ES modules loaded by `index.html`. Use relative URLs only, with no leading `/`, because it will be hosted on GitHub Pages under a sub-path.
-- **Shared origin.** Every Pages app on `nssharpe.github.io` shares localStorage and the Cache API. All data lives under the single key `turbo-keys:v1` (`js/store.js`). Any service worker may only touch caches that start with `turbo-keys-`.
+- **Shared origin.** Every Pages app on `nssharpe.github.io` shares localStorage and the Cache API. All data lives under the single key `turbo-keys:v1` (`js/store.js`). There is **no service worker yet** (the app needs a connection the first time for fonts); if one is added it may only touch caches that start with `turbo-keys-`.
 - **Light theme only** (`color-scheme: light`). Every text/background pair must pass WCAG AA (4.5:1 body, 3:1 large). Never put text on a same-or-similar colour. List the contrast ratios next to the tokens at the top of `css/app.css`.
 - **Pure logic stays pure.** `store.js`, `sync.js` and `util.js` must not touch the DOM at import time, because `npm test` imports them in node. Unit tests never hit the network.
 - **Never replace** a profile or progress object after load; `applyDoc` refills them in place because open screens hold references.
@@ -67,7 +67,9 @@ Racing / arcade: checkered strip, asphalt header with speed stripes, a race-car 
   - Removed profiles leave a tombstone in `deletedProfiles`.
   - `db.sync.base` is the last synced document. Without a base (first join), counters add and bests take the max.
 - **Not synced:** `settings` (sound), `hub`, `sync`.
-- **When it syncs:** 4 s after any `app.save()`, every 60 s while visible, and on visibility change or coming back online. Calm screens re-render when changes arrive; races and lessons don't.
+- **When it syncs:** 4 s after any `app.save()`, every 60 s while visible, and on visibility change or coming back online. Calm screens re-render when changes arrive; a lesson, its results and the placement test never do (`BUSY_ROUTE` in `js/app.js`). A freshly linked device waits (up to 8 s, with a "Loading your progress…" screen) for its first sync before choosing placement or the path.
+- **Firestore rules** live in the family hub repo (`family-hub/firestore.rules`), not here: `typing/{code}` get/create/update only, `hubs/{code}/tickets/{id}` create-only. Redeploy them from there.
+- **Tickets delivery:** failed sends stay in the outbox and are retried every 60 s while visible, on visibility change, when the browser comes online, at startup and at the next lesson finish (`app.flushTickets`).
 
 ## Testing
 

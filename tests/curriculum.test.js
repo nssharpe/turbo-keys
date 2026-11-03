@@ -187,3 +187,19 @@ test('nextLesson: all 3 stars returns the last lesson', () => {
   const last = ALL_LESSONS[ALL_LESSONS.length - 1];
   assert.equal(nextLesson({ lessons: starAll(8, 3), stageUnlocked: 8 }).id, last.id);
 });
+
+test('seededDrill: every token is at most 3 characters, whatever the length (incl. multiples of 4)', () => {
+  for (let len = 20; len <= 180; len++) {
+    for (const keys of ['fj', 'asdfjkl;', "ASDFGHJKL'?!"]) {
+      const d = seededDrill(keys, len, len);
+      assert.equal(d.length, len, `length ${len}`);
+      for (const tok of d.split(' ')) assert.ok(tok.length >= 1 && tok.length <= 3, `len ${len}: token "${tok}" in "${d}"`);
+    }
+  }
+});
+
+test('no drill lesson contains a token longer than 3 characters', () => {
+  for (const stage of STAGES.slice(0, 5)) {
+    for (const l of stage.lessons) for (const tok of l.text.split(' ')) assert.ok(tok.length <= 3, `${l.id}: "${tok}"`);
+  }
+});

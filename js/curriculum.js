@@ -37,28 +37,32 @@ function rng(seed) {
   };
 }
 
-// A drill of space-separated 3-character groups drawn from `keys`. Deterministic for a given
-// (keys, length, seed). The same 3-character group never appears twice in a row. A key listed
-// more than once in `keys` is picked proportionally more often (used to weight new keys).
-// The result is exactly `length` characters and never starts or ends with a space.
+// A drill of space-separated tokens of 3 characters drawn from `keys`. Deterministic for a given
+// (keys, length, seed). The same token never appears twice in a row. A key listed more than once
+// in `keys` is picked proportionally more often (used to weight new keys). The result is exactly
+// `length` characters, never starts or ends with a space, and no token is longer than 3: when the
+// length doesn't divide evenly, the last two tokens are shorter (for example "abc de f").
 export function seededDrill(keys, length, seed) {
   const pool = [...keys].filter((c) => c !== ' ');
   if (pool.length === 0) throw new Error('seededDrill: no keys');
   const next = rng(seed);
   const pick = () => pool[Math.floor(next() * pool.length)];
-  const group = () => pick() + pick() + pick();
-  const groups = [];
-  let prev = '';
-  while (groups.length * 4 - 1 < length) {
-    let g = group();
-    // With one distinct key every group is identical; a repeat is then unavoidable.
-    for (let tries = 0; g === prev && tries < 50; tries++) g = group();
-    groups.push(g);
-    prev = g;
+  const token = (size) => { let t = ''; for (let i = 0; i < size; i++) t += pick(); return t; };
+  const tokens = [];
+  let left = length;
+  while (left > 0) {
+    const lead = tokens.length ? 1 : 0; // the space before this token
+    const room = left - lead;
+    let size = Math.min(3, room);
+    if (room - size === 1) size = Math.max(1, size - 1); // never leave a lone trailing space
+    const prev = tokens[tokens.length - 1];
+    let t = token(size);
+    // With one distinct key every token is identical; a repeat is then unavoidable.
+    for (let tries = 0; t === prev && tries < 50; tries++) t = token(size);
+    tokens.push(t);
+    left -= lead + size;
   }
-  let s = groups.join(' ').slice(0, length);
-  if (s.endsWith(' ')) s = s.slice(0, -1) + pick();
-  return s;
+  return tokens.join(' ');
 }
 
 // ---------------------------------------------------------------------------------------

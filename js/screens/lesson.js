@@ -7,7 +7,7 @@ import { setView, pageHeader, e } from '../ui.js';
 import { lessonById, stageOfLesson, ALL_LESSONS } from '../curriculum.js';
 import { isUnlocked } from '../pathlogic.js';
 import { mountTyping } from '../typingview.js';
-import { recordLessonFinish, cachedRates, refreshRates, getOutbox } from '../hubtickets.js';
+import { recordLessonFinish, cachedRates, refreshRates, getOutbox, flushOutbox } from '../hubtickets.js';
 import { showResults } from './results.js';
 
 export function render({ pid, arg }) {
@@ -40,7 +40,7 @@ export function render({ pid, arg }) {
     const { out, queued, prevBest } = recordLessonFinish({ prog, lesson, stage, stats, kid: pid, hub, rates, now, outbox });
     app.save();
     const sending = out.event && queued
-      ? outbox.flush(hub).then(() => !outbox.pending().some(p => p.id === out.event.id))
+      ? flushOutbox(app.storage, hub).then(() => !outbox.pending().some(p => p.id === out.event.id))
       : null;
     showTimer = setTimeout(() => {
       view.destroy();
