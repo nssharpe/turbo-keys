@@ -1,0 +1,10 @@
+{
+  "name": "turbo-keys",
+  "private": true,
+  "type": "module",
+  "description": "Turbo Keys: a racing typing game for kids",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "serve": "python -m http.server 8781"
+  }
+}

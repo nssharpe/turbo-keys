@@ -1,0 +1,28 @@
+/* Minimal neutral stub. The racing look arrives in Task 4.
+   Tokens and their contrast ratios (WCAG AA needs 4.5:1 for body text):
+   --ink #1A1D24 on --bg #FFFFFF  = 16.9:1
+   --muted #4A5160 on --bg #FFFFFF =  8.0:1
+   --btn-text #FFFFFF on --btn #1F4FB8 = 7.3:1 */
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --ink: #1A1D24;
+  --muted: #4A5160;
+  --btn: #1F4FB8;
+  --btn-text: #FFFFFF;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+#app { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+.muted { color: var(--muted); }
+.kids { list-style: none; padding: 0; font-size: 1.25rem; }
+.btn {
+  background: var(--btn); color: var(--btn-text);
+  border: 0; border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer;
+}
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 250; }
