@@ -148,3 +148,44 @@ test('applyPlacement: stage 1 only marks placement done', () => {
   assert.equal(prog.stageUnlocked, 1);
   assert.deepEqual(prog.lessons, {});
 });
+
+// ---- recordLessonFinish: the result is recorded the moment the lesson ends ----
+import { recordLessonFinish, getOutbox, OUTBOX_KEY } from '../js/hubtickets.js';
+
+function memStorage() {
+  const m = new Map();
+  return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
+}
+
+test('recordLessonFinish: updates progress and queues the ticket event in one synchronous call', () => {
+  const prog = newProgress();
+  const storage = memStorage();
+  const stage = stageOfLesson(L1.id);
+  const outbox = getOutbox(storage);
+  const r = recordLessonFinish({ prog, lesson: L1, stage, stats: result(stage.targetWpm, 120), outbox, ...base });
+  assert.equal(r.out.stars, 3);
+  assert.equal(r.queued, true);
+  assert.equal(prog.lessons[L1.id].plays, 1);
+  assert.equal(prog.lessons[L1.id].stars, 3);
+  assert.equal(prog.ticketUnits, 20);
+  const pending = outbox.pending();
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].id, 'typing:zyler:1762200000000');
+  assert.ok(JSON.parse(storage.getItem(OUTBOX_KEY)).length === 1, 'persisted to storage, so a closed tab loses nothing');
+});
+
+test('recordLessonFinish: no event without a hub or without a star; prevBest is reported', () => {
+  const stage = stageOfLesson(L1.id);
+  const storage = memStorage();
+  const outbox = getOutbox(storage);
+  const a = newProgress();
+  const r1 = recordLessonFinish({ prog: a, lesson: L1, stage, stats: result(stage.targetWpm, 500), outbox, ...base, hub: null });
+  assert.equal(r1.out.event, null);
+  const b = newProgress();
+  const r2 = recordLessonFinish({ prog: b, lesson: L1, stage, stats: result(1, 500), outbox, ...base });
+  assert.equal(r2.out.stars, 0);
+  assert.equal(outbox.pending().length, 0);
+  const c = newProgress();
+  c.lessons[L1.id] = { stars: 1, bestWpm: 9, bestAcc: 1, plays: 1, lastTs: 1 };
+  assert.equal(recordLessonFinish({ prog: c, lesson: L1, stage, stats: result(stage.targetWpm, 10), outbox, ...base }).prevBest, 9);
+});

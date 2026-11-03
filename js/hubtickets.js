@@ -125,3 +125,15 @@ export function applyPlacement(prog, stage, now) {
   prog.placementDone = true;
   prog.stageUnlocked = Math.max(prog.stageUnlocked || 0, stage);
 }
+
+// Everything that must happen the moment a lesson ends, in one synchronous call (so leaving the
+// page right after the last key loses nothing): record the result into `prog`, and queue the ticket
+// event in the persisted outbox. The caller saves the db and flushes the outbox afterwards.
+//   args: { prog, lesson, stage, stats, kid, hub, rates, now, outbox }
+// Returns { out (applyLessonResult), queued, prevBest }.
+export function recordLessonFinish({ prog, lesson, stage, stats, kid, hub, rates, now, outbox }) {
+  const prevBest = (prog.lessons[lesson.id] && prog.lessons[lesson.id].bestWpm) || 0;
+  const out = applyLessonResult(prog, lesson, stage, stats, { kid, hub, rates, now });
+  const queued = out.event ? outbox.add(out.event) : true;
+  return { out, queued, prevBest };
+}

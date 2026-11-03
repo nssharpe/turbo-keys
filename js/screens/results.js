@@ -52,10 +52,13 @@ export function showResults({ pid, lesson, stage, n, out, stats, prevBest, rates
       ${ticketBox({ out, hub, queued, rates, prog })}
       <div class="actions">
         ${canNext ? `<a class="btn primary big" href="#/lesson/${e(pid)}/${next.id}">Next lesson</a>` : ''}
-        <a class="btn ${canNext ? '' : 'primary'} big" href="#/lesson/${e(pid)}/${lesson.id}">Try again</a>
+        <button class="btn ${canNext ? '' : 'primary'} big" data-again>Try again</button>
         <a class="btn ghost" href="#/k/${e(pid)}">Back to the path</a>
       </div>
     </section>`);
+
+  // The results live on the lesson's own route, so a plain link to it would not fire hashchange.
+  root.querySelector('[data-again]').addEventListener('click', () => app.go(`/lesson/${pid}/${lesson.id}`));
 
   sfx(stars ? 'finish' : 'wrong');
   if (stars >= 1) confetti({ count: stars * 50 + 20 });

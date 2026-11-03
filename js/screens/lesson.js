@@ -7,7 +7,7 @@ import { setView, pageHeader, e } from '../ui.js';
 import { lessonById, stageOfLesson, ALL_LESSONS } from '../curriculum.js';
 import { isUnlocked } from '../pathlogic.js';
 import { mountTyping } from '../typingview.js';
-import { applyLessonResult, cachedRates, refreshRates, getOutbox } from '../hubtickets.js';
+import { recordLessonFinish, cachedRates, refreshRates, getOutbox } from '../hubtickets.js';
 import { showResults } from './results.js';
 
 export function render({ pid, arg }) {
@@ -28,21 +28,25 @@ export function render({ pid, arg }) {
     onFinish(stats) { finish(stats); },
   });
 
+  let showTimer = null;
+
+  // The result is recorded and saved the instant the lesson ends; only the results screen waits
+  // a moment so the last character is seen. Leaving during that moment loses nothing.
   function finish(stats) {
-    view.destroy();
     const now = Date.now();
     const hub = app.db.hub;
-    const prevBest = (prog.lessons[lesson.id] && prog.lessons[lesson.id].bestWpm) || 0;
-    const rates = cachedRates(app.storage, now);
-    const out = applyLessonResult(prog, lesson, stage, stats, { kid: pid, hub, rates, now });
     const outbox = getOutbox(app.storage);
-    const queued = out.event ? outbox.add(out.event) : true;
+    const rates = cachedRates(app.storage, now);
+    const { out, queued, prevBest } = recordLessonFinish({ prog, lesson, stage, stats, kid: pid, hub, rates, now, outbox });
     app.save();
     const sending = out.event && queued
       ? outbox.flush(hub).then(() => !outbox.pending().some(p => p.id === out.event.id))
       : null;
-    showResults({ pid, lesson, stage, n, out, stats, prevBest, rates, hub, queued, sending });
+    showTimer = setTimeout(() => {
+      view.destroy();
+      showResults({ pid, lesson, stage, n, out, stats, prevBest, rates, hub, queued, sending });
+    }, 450);
   }
 
-  return () => view.destroy();
+  return () => { clearTimeout(showTimer); view.destroy(); };
 }

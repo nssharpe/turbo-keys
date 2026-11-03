@@ -52,3 +52,11 @@ export function shiftFinger(ch) {
   const f = FINGER[ch];
   return f.startsWith('L-') ? 'R-pinky' : 'L-pinky';
 }
+
+// Is this keydown a browser/OS shortcut (Ctrl+T, Cmd+R, Alt+Left...) rather than typing?
+// AltGr reports ctrlKey && altKey on Windows, so that pair counts as typing.
+export function isBrowserShortcut(ev) {
+  if (ev.metaKey) return true;
+  if (ev.ctrlKey && ev.altKey) return false;
+  return !!(ev.ctrlKey || ev.altKey);
+}

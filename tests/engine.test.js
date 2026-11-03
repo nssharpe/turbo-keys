@@ -96,3 +96,14 @@ test('space is a normal key and case matters', () => {
 test('accuracy of an empty run is 1', () => {
   assert.equal(runStats(createRun('abc', 0)).accuracy, 1);
 });
+
+import { isBrowserShortcut } from '../js/keyboard.js';
+
+test('isBrowserShortcut: Ctrl/Meta/Alt chords are shortcuts, but AltGr (Ctrl+Alt) is typing', () => {
+  assert.equal(isBrowserShortcut({ ctrlKey: true, altKey: false, metaKey: false }), true);
+  assert.equal(isBrowserShortcut({ ctrlKey: false, altKey: false, metaKey: true }), true);
+  assert.equal(isBrowserShortcut({ ctrlKey: false, altKey: true, metaKey: false }), true);
+  assert.equal(isBrowserShortcut({ ctrlKey: true, altKey: true, metaKey: false }), false, 'AltGr on Windows');
+  assert.equal(isBrowserShortcut({ ctrlKey: true, altKey: true, metaKey: true }), true);
+  assert.equal(isBrowserShortcut({ ctrlKey: false, altKey: false, metaKey: false }), false);
+});

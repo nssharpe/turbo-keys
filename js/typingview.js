@@ -6,7 +6,7 @@
 //   - every stats call passes `now`.
 
 import { createRun, press, pause, resume, runStats } from './engine.js';
-import { ROWS, FINGER, baseKey, shiftFinger } from './keyboard.js';
+import { ROWS, FINGER, baseKey, shiftFinger, isBrowserShortcut } from './keyboard.js';
 import { mascot, handSvg, FINGER_NAMES } from './art.js';
 import { sfx } from './audio.js';
 import { escapeHtml as e } from './util.js';
@@ -46,7 +46,8 @@ function clock(ms) {
  *   titleHtml  left side of the top row (already escaped)
  *   text       what to type
  *   limitMs    0 for "until the text is done", else a timed run (the placement test)
- *   onFinish(stats, run)  called once, shortly after the last character
+ *   onFinish(stats, run)  called once, synchronously, the moment the run ends (record the result there;
+ *                         the caller may delay showing its results screen)
  * Returns { destroy() }, which also stops the timers and listeners.
  */
 export function mountTyping(host, { titleHtml, text, limitMs = 0, onFinish }) {
@@ -165,7 +166,7 @@ export function mountTyping(host, { titleHtml, text, limitMs = 0, onFinish }) {
     const stats = runStats(run, run.finishedAt);
     wpmEl.textContent = String(Math.round(stats.wpm));
     if (limitMs) timeEl.textContent = '0:00';
-    later(() => onFinish(stats, run), timedOut ? 150 : 450);
+    onFinish(stats, run);
   }
 
   function begin() {
@@ -220,7 +221,7 @@ export function mountTyping(host, { titleHtml, text, limitMs = 0, onFinish }) {
 
   input.addEventListener('keydown', ev => {
     updateCaps(ev);
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // browser shortcuts stay the browser's
+    if (isBrowserShortcut(ev)) return; // browser shortcuts stay the browser's (AltGr is typing)
     const k = ev.key;
     const printable = k.length === 1; // ' ' counts; Shift, Backspace, Enter, Tab, arrows don't
     if (printable || k === 'Enter' || k === 'Backspace') ev.preventDefault();

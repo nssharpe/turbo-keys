@@ -21,6 +21,7 @@ export function render({ pid }) {
   const body = document.createElement('div');
   root.appendChild(body);
   let view = null;
+  let showTimer = null;
 
   body.innerHTML = `<section class="panel center">
       ${mascot('cool', { size: 130, label: '' })}
@@ -48,13 +49,18 @@ export function render({ pid }) {
     });
   });
 
+  // Recorded and saved at once; only the summary waits a moment.
   function done(stats) {
-    view.destroy();
-    view = null;
     const wpm = Math.round(stats.wpm);
     const stage = placementStage(wpm);
     applyPlacement(prog, stage, Date.now());
     app.save();
+    showTimer = setTimeout(() => show(stats, wpm, stage), 250);
+  }
+
+  function show(stats, wpm, stage) {
+    view.destroy();
+    view = null;
     sfx('finish');
     confetti({ count: 80 });
     body.innerHTML = `<section class="panel results">
@@ -65,5 +71,5 @@ export function render({ pid }) {
       </section>`;
   }
 
-  return () => { if (view) view.destroy(); };
+  return () => { clearTimeout(showTimer); if (view) view.destroy(); };
 }
