@@ -2,13 +2,13 @@
 //
 // Ticket event (shared contract with the family hub, sent with hub-client.js's outbox):
 //   { id: 'typing:<kid>:<ts>', kid, app: 'typing', tickets: int >= 1, ts, detail: 'Lesson 12 · 24 wpm' }
-// Units = correct characters of a lesson that earned >= 1 star (x typingMasteredFactor when the
-// lesson already had 3 stars). Tickets = whole multiples of typingCharsPerTicket; the remainder
-// stays in prog.ticketUnits.
+// Units = correct characters of a lesson that earned >= 1 star, x ticketMultiplier(stage, stars)
+// (harder stages and more stars pay more), x typingMasteredFactor when the lesson already had
+// 3 stars. Tickets = whole multiples of typingCharsPerTicket; the remainder stays in prog.ticketUnits.
 
 import { getHub, effectiveSettings, createOutbox } from './hub-client.js';
 import { ALL_LESSONS, nextLesson, stageOfLesson } from './curriculum.js';
-import { starsFor, ticketUnitsFor } from './engine.js';
+import { starsFor, ticketUnitsFor, ticketMultiplier } from './engine.js';
 
 export const SETTINGS_KEY = 'turbo-keys:hub-settings';
 export const OUTBOX_KEY = 'turbo-keys:outbox';
@@ -90,7 +90,7 @@ export function applyLessonResult(prog, lesson, stage, result, ctx) {
   let tickets = 0;
   let event = null;
   if (ctx.hub && stars >= 1) {
-    const units = ticketUnitsFor(result.correctChars, starsBefore, stars, ctx.rates.typingMasteredFactor);
+    const units = ticketUnitsFor(result.correctChars, starsBefore, stars, ctx.rates.typingMasteredFactor, ticketMultiplier(stage.id, stars));
     tickets = awardTickets(prog, units, ctx.rates.typingCharsPerTicket);
     if (tickets >= 1) {
       const n = ALL_LESSONS.findIndex(l => l.id === lesson.id) + 1;
@@ -153,7 +153,8 @@ export async function flushOutbox(storage, hub) {
 }
 
 // How many more correct characters earn the next ticket, counting what a character is worth
-// (`factor` is typingMasteredFactor on a lesson that already has 3 stars, else 1). Null when
+// (`factor` = the stage/speed multiplier, times typingMasteredFactor on a lesson that already has
+// 3 stars). Null when
 // characters are worth nothing.
 export function charsToNextTicket(units, perTicket, factor) {
   if (!(factor > 0)) return null;

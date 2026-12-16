@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, press, pause, resume, runStats, starsFor, ticketUnitsFor } from '../js/engine.js';
+import { createRun, press, pause, resume, runStats, starsFor, ticketUnitsFor, ticketMultiplier } from '../js/engine.js';
 
 test('"cat" typed c,x,a,t gives ok, wrong, ok, done with accuracy 0.75', () => {
   const run = createRun('cat', 0);
@@ -64,6 +64,19 @@ test('ticketUnitsFor', () => {
   assert.equal(ticketUnitsFor(300, 0, 0, 0.5), 0);
   assert.equal(ticketUnitsFor(300, 1, 2, 0.5), 300);
   assert.equal(ticketUnitsFor(300, 0, 1, 0.5), 300);
+  assert.equal(ticketUnitsFor(200, 0, 3, 0.5, 2), 400, 'the multiplier scales units');
+  assert.equal(ticketUnitsFor(200, 3, 3, 0.5, 2), 200, 'and stacks with the replay factor');
+});
+
+test('ticketMultiplier: +10% per stage after the first, x1.1 for 2 stars, x1.25 for 3', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+  near(ticketMultiplier(1, 1), 1);
+  near(ticketMultiplier(1, 2), 1.1);
+  near(ticketMultiplier(1, 3), 1.25);
+  near(ticketMultiplier(8, 1), 1.7);
+  near(ticketMultiplier(8, 3), 2.125);
+  assert.equal(ticketMultiplier(5, 0), 0, 'no stars, no units');
+  near(ticketMultiplier(undefined, 1), 1);
 });
 
 test('modifier keys are ignored and do not change accuracy', () => {

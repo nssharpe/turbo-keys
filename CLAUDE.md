@@ -47,7 +47,7 @@ Progress = { lessons:{[lessonId]:{stars, bestWpm, bestAcc, plays, lastTs}},
 ## Tickets
 
 - Event: `{ id: 'typing:<kid>:<ts>', kid, app: 'typing', tickets, ts, detail: 'Lesson 12 · 24 wpm' }`, queued in the hub-client outbox (`turbo-keys:outbox`) and flushed to `hubs/<code>/tickets`. The hub decides whether tickets count toward TV time.
-- Units are the correct characters of a lesson that earned at least 1 star (x `typingMasteredFactor` when it already had 3 stars). Tickets are whole multiples of `typingCharsPerTicket`; the remainder stays in `ticketUnits`. Without a hub code (`db.hub`) nothing is awarded or banked.
+- Units are the correct characters of a lesson that earned at least 1 star, times `ticketMultiplier(stage, stars)` in `engine.js` (+10% per stage after the first, so stage 8 = x1.7; x1.1 for 2 stars, x1.25 for 3), and x `typingMasteredFactor` when it already had 3 stars. The multiplier makes harder work pay more, like later AMC problems: a stage-1 lesson pays about 1 ticket, a stage-8 lesson at 3 stars about 4. Tickets are whole multiples of `typingCharsPerTicket`; the remainder stays in `ticketUnits`. Without a hub code (`db.hub`) nothing is awarded or banked.
 - Rates come from the hub settings document, cached under `turbo-keys:hub-settings` (refreshed when a lesson opens); the defaults are 100 and 0.5.
 - WPM is rounded once (`applyLessonResult`) before the stars are decided.
 - Placement (first open per kid, 60 s of sentences): <10 WPM -> stage 1, 10-14 -> 2, 15-19 -> 4, 20-24 -> 6, 25+ -> 7. Earlier stages are marked 1 star; no tickets.

@@ -45,7 +45,7 @@ export function render({ pid }) {
       <div class="txt"><span class="muted">Up next · Stage ${nextStage.id}</span><span class="big-title">Lesson ${nextN}: ${e(next.title)}</span></div>
       <a class="btn primary big" href="#/lesson/${e(pid)}/${next.id}">Race!</a>
     </div>
-    ${app.db.hub ? `<div class="meter"><small>Ticket meter: ${Math.floor(prog.ticketUnits || 0)} of ${rates.typingCharsPerTicket} characters to the next TV ticket</small><div class="bar" role="img" aria-label="${meterPct} percent to the next ticket"><i style="width:${meterPct}%"></i></div></div>` : `<p class="note">Not linked to the family hub: lessons won't earn TV tickets here.</p>`}
+    ${app.db.hub ? `<div class="meter"><small>Ticket meter: ${Math.floor(prog.ticketUnits || 0)} of ${rates.typingCharsPerTicket} points to the next TV ticket. Later stages and more stars score more points per character.</small><div class="bar" role="img" aria-label="${meterPct} percent to the next ticket"><i style="width:${meterPct}%"></i></div></div>` : `<p class="note">Not linked to the family hub: lessons won't earn TV tickets here.</p>`}
     ${stages}
     <p class="foot"><a href="#/">Switch driver</a> · <a href="#/grownups">Grown-ups</a></p>`, { wide: true });
 }

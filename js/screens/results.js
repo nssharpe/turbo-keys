@@ -7,27 +7,39 @@ import { followingLesson, isUnlocked } from '../pathlogic.js';
 import { confetti } from '../fx.js';
 import { sfx } from '../audio.js';
 import { charsToNextTicket } from '../hubtickets.js';
+import { ticketMultiplier } from '../engine.js';
 
 const MOOD = ['sad', 'happy', 'wow', 'cool'];
 const HEADLINE = ['Not quite yet!', 'Nice run!', 'Great driving!', 'Perfect lap!'];
 
 const plural = n => `${n} ticket${n === 1 ? '' : 's'}`;
 
-function ticketBox({ out, hub, queued, rates, prog, lesson }) {
+const fmt = x => (Math.round(x * 100) / 100).toString();
+
+function ticketBox({ out, hub, queued, rates, prog, lesson, stage }) {
   if (!hub) {
     return `<div class="ticketbox">Join the family hub to earn TV tickets<small>Open Turbo Keys from the <a href="${HUB_URL}">family hub</a> to link this device.</small></div>`;
   }
   if (out.stars === 0) return '';
-  // A character on a 3-star lesson is worth less on replays, so count characters, not units.
+  // Count characters, not units: a character is worth the stage/speed multiplier of this run,
+  // and less on replays of a 3-star lesson.
   const rec = prog.lessons[lesson.id];
-  const factor = rec && rec.stars === 3 ? rates.typingMasteredFactor : 1;
+  const mult = ticketMultiplier(stage.id, out.stars);
+  const replayFactor = rec && rec.stars === 3 ? rates.typingMasteredFactor : 1;
+  const factor = mult * replayFactor;
   const left = charsToNextTicket(prog.ticketUnits, rates.typingCharsPerTicket, factor);
-  const replay = factor < 1 ? ' on this lesson (replays count less)' : '';
+  const replay = replayFactor < 1 ? ' on this lesson (replays count less)' : '';
   if (out.tickets >= 1) {
     if (!queued) return '<div class="ticketbox">Tickets could not be queued<small>This driver is not one of the hub\'s kids.</small></div>';
-    return `<div class="ticketbox good" data-tickets>🎟️ +${plural(out.tickets)} on the way to the hub…<small>${left === null ? 'Replays of this lesson earn no more tickets' : left + ' more characters to the next one' + replay}</small></div>`;
+    return `<div class="ticketbox good" data-tickets>🎟️ +${plural(out.tickets)} on the way to the hub…<small>${left === null ? 'Replays of this lesson earn no more tickets' : left + ' more characters to the next one' + replay}<br>${worth(stage, out.stars, rates)}</small></div>`;
   }
-  return `<div class="ticketbox">🎟️ ${left === null ? 'Replays of this lesson earn no tickets' : left + ' more correct characters to your next ticket' + replay}<small>Every ${rates.typingCharsPerTicket} characters from a starred lesson makes a ticket.</small></div>`;
+  return `<div class="ticketbox">🎟️ ${left === null ? 'Replays of this lesson earn no tickets' : left + ' more correct characters to your next ticket' + replay}<small>${worth(stage, out.stars, rates)}</small></div>`;
+}
+
+// Why this run paid what it did: harder stages and more stars make characters worth more.
+function worth(stage, stars, rates) {
+  return `Each character scored ×${fmt(ticketMultiplier(stage.id, stars))} on this run (stage ${stage.id}, ${stars} star${stars === 1 ? '' : 's'}). ` +
+    `${rates.typingCharsPerTicket} points make a ticket. Later stages and more stars score more.`;
 }
 
 export function showResults({ pid, lesson, stage, n, out, stats, prevBest, rates, hub, queued, sending }) {
@@ -54,7 +66,7 @@ export function showResults({ pid, lesson, stage, n, out, stats, prevBest, rates
         ? `You need ${need} WPM for 1 star (goal ${stage.targetWpm}). Give it another go!`
         : stars === 3 ? `You hit the goal of ${stage.targetWpm} WPM!`
           : `Goal: ${stage.targetWpm} WPM for 3 stars.`}${newBest ? ' <strong>New personal best!</strong>' : ''}</p>
-      ${ticketBox({ out, hub, queued, rates, prog, lesson })}
+      ${ticketBox({ out, hub, queued, rates, prog, lesson, stage })}
       <div class="actions">
         ${canNext ? `<a class="btn primary big" href="#/lesson/${e(pid)}/${next.id}">Next lesson</a>` : ''}
         <button class="btn ${canNext ? '' : 'primary'} big" data-again>Try again</button>

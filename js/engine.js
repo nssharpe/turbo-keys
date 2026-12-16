@@ -77,9 +77,20 @@ export function starsFor(wpm, target) {
   return 0;
 }
 
-// Units toward tickets: correct chars of a lesson that earned a star, reduced when the
-// lesson already had 3 stars before this play.
-export function ticketUnitsFor(correctChars, starsBefore, starsNow, masteredFactor) {
+// Harder stages and faster runs make each character worth more, the way later AMC problems pay
+// more: +10% per stage after the first (stage 8 = x1.7), and x1.1 for 2 stars, x1.25 for 3.
+export const STAGE_BONUS = 0.1;
+export const STAR_BONUS = [0, 1, 1.1, 1.25];
+
+export function ticketMultiplier(stageId, stars) {
+  const s = Number.isInteger(stageId) && stageId > 1 ? stageId - 1 : 0;
+  return (1 + STAGE_BONUS * s) * (STAR_BONUS[stars] || 0);
+}
+
+// Units toward tickets: correct chars of a lesson that earned a star, times the stage/speed
+// multiplier, reduced when the lesson already had 3 stars before this play.
+export function ticketUnitsFor(correctChars, starsBefore, starsNow, masteredFactor, mult = 1) {
   if (starsNow === 0) return 0;
-  return starsBefore === 3 ? correctChars * masteredFactor : correctChars;
+  const units = correctChars * mult;
+  return starsBefore === 3 ? units * masteredFactor : units;
 }

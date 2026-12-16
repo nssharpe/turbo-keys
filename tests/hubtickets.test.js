@@ -53,7 +53,7 @@ test('applyLessonResult: a starred lesson earns units, whole tickets make an eve
   const r = applyLessonResult(prog, L1, stage, result(stage.targetWpm, 120), base);
   assert.equal(r.stars, 3);
   assert.equal(r.tickets, 1);
-  assert.equal(prog.ticketUnits, 20);
+  assert.equal(prog.ticketUnits, 50, '120 chars x1.25 for 3 stars = 150 units');
   assert.deepEqual(r.event, { id: 'typing:zyler:1762200000000', kid: 'zyler', app: 'typing', tickets: 1, ts: 1762200000000, detail: 'Lesson 1 · 12 wpm' });
   assert.ok(r.event.detail.length <= 80);
   assert.deepEqual({ ...prog.lessons[L1.id], lastTs: 0 }, { stars: 3, bestWpm: 12, bestAcc: 0.9, plays: 1, lastTs: 0 });
@@ -84,10 +84,10 @@ test('applyLessonResult: replaying a 3-star lesson earns half the units', () => 
   prog.ticketUnits = 0;
   const r = applyLessonResult(prog, L1, stage, result(stage.targetWpm, 200), { ...base, now: base.now + 5 });
   assert.equal(r.tickets, 1);
-  assert.equal(prog.ticketUnits, 0);
+  assert.equal(prog.ticketUnits, 25, '200 x1.25 x0.5 = 125');
   const r2 = applyLessonResult(prog, L1, stage, result(stage.targetWpm, 100), { ...base, now: base.now + 9 });
   assert.equal(r2.tickets, 0);
-  assert.equal(prog.ticketUnits, 50);
+  assert.equal(prog.ticketUnits, 87.5);
 });
 
 test('applyLessonResult: without a hub code nothing is awarded or banked', () => {
@@ -167,7 +167,7 @@ test('recordLessonFinish: updates progress and queues the ticket event in one sy
   assert.equal(r.queued, true);
   assert.equal(prog.lessons[L1.id].plays, 1);
   assert.equal(prog.lessons[L1.id].stars, 3);
-  assert.equal(prog.ticketUnits, 20);
+  assert.equal(prog.ticketUnits, 50);
   const pending = outbox.pending();
   assert.equal(pending.length, 1);
   assert.equal(pending[0].id, 'typing:zyler:1762200000000');
@@ -261,4 +261,19 @@ test('charsToNextTicket: counts characters, not units, so the replay factor is i
   assert.equal(charsToNextTicket(99.5, 100, 1), 1);
   assert.equal(charsToNextTicket(100, 100, 1), 1, 'never less than 1');
   assert.equal(charsToNextTicket(0, 100, 0), null, 'a zero factor means replays earn nothing');
+});
+
+test('applyLessonResult: a late stage pays more per character than stage 1', () => {
+  const last = ALL_LESSONS[ALL_LESSONS.length - 1];
+  const stage = stageOfLesson(last.id);
+  assert.equal(stage.id, 8);
+  const prog = newProgress();
+  const r = applyLessonResult(prog, last, stage, result(stage.targetWpm, 210), base);
+  assert.equal(r.stars, 3);
+  assert.equal(r.tickets, 4, '210 chars x1.7 (stage 8) x1.25 (3 stars) = 446 units');
+  assert.ok(Math.abs(prog.ticketUnits - 46.25) < 1e-9);
+  const prog2 = newProgress();
+  const r2 = applyLessonResult(prog2, last, stage, result(Math.ceil(0.6 * stage.targetWpm), 210), base);
+  assert.equal(r2.stars, 1);
+  assert.equal(r2.tickets, 3, '210 x1.7 x1 = 357 units');
 });
