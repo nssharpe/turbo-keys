@@ -1,4 +1,4 @@
-// The lesson path: 8 stages. Pure data + logic, no DOM.
+// The lesson path: 12 stages. Pure data + logic, no DOM.
 //
 // Cumulative key sets: a stage's lessons may use every key introduced in that stage and
 // earlier ones, plus space. Stages 6-8 (words, sentences, paragraphs) use the full set.
@@ -6,7 +6,7 @@
 // Lesson = { id: 'S2L3', title, text, focus }
 //   focus = the new keys a drill lesson introduces ('' for review, words, sentences, paragraphs).
 
-import { WORDS, SENTENCES, PARAGRAPHS } from './texts.js';
+import { WORDS, SENTENCES, PARAGRAPHS, LONG_PARAGRAPHS, TRICKY_TEXT, SPEED_RUNS, MARATHONS } from './texts.js';
 
 const HOME = 'asdfghjkl;';
 const TOP = 'qwertyuiop';
@@ -148,6 +148,14 @@ function buildStages() {
 
   const paragraphLessons = PARAGRAPHS.map((p, i) => ({ title: `Story ${i + 1}`, text: p, focus: '' }));
   stages.push({ name: 'Short paragraphs', targetWpm: 25, keys: FULL_KEYS, lessons: paragraphLessons });
+
+  // After the first path: longer, trickier and faster text with higher goals.
+  const textStage = (name, targetWpm, texts, title) =>
+    stages.push({ name, targetWpm, keys: FULL_KEYS, lessons: texts.map((t, i) => ({ title: `${title} ${i + 1}`, text: t, focus: '' })) });
+  textStage('Long stories', 30, LONG_PARAGRAPHS, 'Long story');
+  textStage('Tricky text', 30, TRICKY_TEXT, 'Tricky text');
+  textStage('Speed runs', 36, SPEED_RUNS, 'Speed run');
+  textStage('Marathon', 40, MARATHONS, 'Marathon');
 
   return stages.map((s, si) => ({
     id: si + 1,

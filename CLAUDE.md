@@ -24,7 +24,7 @@ version of anything below.
 | `js/main.js` | Hash router. `#hub=<code>&kid=<kid>` (from the hub) and `#join=<code>` link this device to the family (`app.joinFamily`) and open that kid. Routes: `/`, `/k/<kid>` (path), `/lesson/<kid>/<id>`, `/placement/<kid>`, `/grownups`. Lesson and placement must keep matching `BUSY_ROUTE` in `app.js`. |
 | `js/ui.js`, `js/fx.js` | Modals, SVG stars, `pageHeader`, `setView`; confetti, toasts, floaters. |
 | `js/art.js`, `js/audio.js` | Mascot (race car), checkered flag, stars, hand diagram; soft WebAudio sounds (respect `settings.sound`). |
-| `js/engine.js`, `js/curriculum.js`, `js/texts.js`, `js/keyboard.js` | Pure typing engine, the 8-stage lesson path, authored text, key/finger map. |
+| `js/engine.js`, `js/curriculum.js`, `js/texts.js`, `js/keyboard.js` | Pure typing engine, the 12-stage lesson path (stages 9-12: long stories, tricky text, speed runs, marathons), authored text, key/finger map. |
 | `js/pathlogic.js` | Which lessons are open (linear: a lesson opens when the previous has 1 star), totals. |
 | `js/typingview.js` | The typing surface used by lessons and placement: text, keyboard, hands, keystroke capture, 3-2-1, pause on blur. |
 | `js/hubtickets.js` | `awardTickets`, `applyLessonResult` (stars, units, ticket event), placement, cached hub rates, the outbox. |

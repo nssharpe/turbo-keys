@@ -7,11 +7,12 @@ import { WORDS, SENTENCES, PARAGRAPHS } from '../js/texts.js';
 const TARGETS = [
   ['Home row', 12], ['Top row', 15], ['Bottom row', 15], ['Capitals and punctuation', 18],
   ['Numbers', 15], ['Real words', 20], ['Sentences', 22], ['Short paragraphs', 25],
+  ['Long stories', 30], ['Tricky text', 30], ['Speed runs', 36], ['Marathon', 40],
 ];
 const FINGERS = new Set(['L-pinky', 'L-ring', 'L-middle', 'L-index', 'R-index', 'R-middle', 'R-ring', 'R-pinky', 'thumb']);
 
-test('8 stages in order with the specified names and target WPM, 6-10 lessons each', () => {
-  assert.equal(STAGES.length, 8);
+test('12 stages in order with the specified names and target WPM, 6-10 lessons each', () => {
+  assert.equal(STAGES.length, 12);
   STAGES.forEach((s, i) => {
     assert.equal(s.name, TARGETS[i][0]);
     assert.equal(s.targetWpm, TARGETS[i][1]);
@@ -136,7 +137,8 @@ test('FINGER: uppercase maps to its lowercase finger; shift is the opposite pink
 test('lessonById finds lessons and returns undefined otherwise', () => {
   assert.equal(lessonById('S1L1').id, 'S1L1');
   assert.equal(lessonById('S8L10')?.id, 'S8L10');
-  assert.equal(lessonById('S9L1'), undefined);
+  assert.equal(lessonById('S12L6')?.id, 'S12L6');
+  assert.equal(lessonById('S13L1'), undefined);
   assert.equal(stageOfLesson('S3L2').id, 3);
 });
 
@@ -177,15 +179,19 @@ test('nextLesson: does not jump past an incomplete stage', () => {
 });
 
 test('nextLesson: everything >= 1 star returns first lesson under 3 stars', () => {
-  const lessons = starAll(8, 3);
+  const lessons = starAll(12, 3);
   lessons.S3L2 = { stars: 1 };
   lessons.S5L1 = { stars: 2 };
-  assert.equal(nextLesson({ lessons, stageUnlocked: 8 }).id, 'S3L2');
+  assert.equal(nextLesson({ lessons, stageUnlocked: 12 }).id, 'S3L2');
+});
+
+test('nextLesson: after lesson 60 (S8L10) comes the first new stage', () => {
+  assert.equal(nextLesson({ lessons: starAll(8, 3), stageUnlocked: 8 }).id, 'S9L1');
 });
 
 test('nextLesson: all 3 stars returns the last lesson', () => {
   const last = ALL_LESSONS[ALL_LESSONS.length - 1];
-  assert.equal(nextLesson({ lessons: starAll(8, 3), stageUnlocked: 8 }).id, last.id);
+  assert.equal(nextLesson({ lessons: starAll(12, 3), stageUnlocked: 12 }).id, last.id);
 });
 
 test('seededDrill: every token is at most 3 characters, whatever the length (incl. multiples of 4)', () => {

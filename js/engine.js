@@ -78,7 +78,7 @@ export function starsFor(wpm, target) {
 }
 
 // Harder stages and faster runs make each character worth more, the way later AMC problems pay
-// more: +10% per stage after the first (stage 8 = x1.7), and x1.1 for 2 stars, x1.25 for 3.
+// more: +10% per stage after the first (stage 8 = x1.7, stage 12 = x2.1), and x1.1 for 2 stars, x1.25 for 3.
 export const STAGE_BONUS = 0.1;
 export const STAR_BONUS = [0, 1, 1.1, 1.25];
 

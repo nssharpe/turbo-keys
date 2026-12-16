@@ -264,7 +264,7 @@ test('charsToNextTicket: counts characters, not units, so the replay factor is i
 });
 
 test('applyLessonResult: a late stage pays more per character than stage 1', () => {
-  const last = ALL_LESSONS[ALL_LESSONS.length - 1];
+  const last = ALL_LESSONS.find(l => l.id === 'S8L10');
   const stage = stageOfLesson(last.id);
   assert.equal(stage.id, 8);
   const prog = newProgress();
